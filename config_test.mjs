@@ -487,6 +487,18 @@ await withTempHomeAsync(async () => {
 	check("客户端把读数写回宿主", /writeConfigToHost\(\s*\{\s*results:/.test(clientSource));
 	check("localStorage 仍作为兜底保留", /window\.localStorage\.getItem/.test(clientSource));
 	check("首次启动会把老配置迁移到文件", /migrate\[|migrate\./.test(clientSource));
+	// 迁移完成后必须清掉 localStorage 里那份，否则它会成为「第二份真相」：
+	// 文件被删或宿主路由挂掉时，过期数据会顶上来冒充现役配置。
+	check("迁移后会清理 localStorage 残留", /clearLegacyStorage\s*\(/.test(clientSource));
+	check("清理函数会 removeItem 老键", /localStorage\.removeItem/.test(clientSource));
+	// 文件模式下 persist 不能再写 localStorage：两份会各自漂移。
+	check("写 localStorage 前会判断后端模式", /CONFIG_STATE\.mode !== "file"\)\s*writeStored/.test(clientSource));
+	check("三个 persist 都受模式保护", (clientSource.match(/CONFIG_STATE\.mode !== "file"\)\s*writeStored/g) || []).length === 3);
+	check("写宿主会返回是否成功", /return fetch\(url,[\s\S]{0,300}then\(\(response\) => Boolean\(response && response\.ok\)\)/.test(clientSource));
+	check("清理只在写成功后执行", /writeConfigToHost\(migrate\)\.then\(\(ok\) => \{\s*\n\s*if \(ok\) clearLegacyStorage\(\);/.test(clientSource));
+	check("不再声明无用的 STORAGE_CONFIG", !/const STORAGE_CONFIG =/.test(clientSource));
+	check("不再声明无用的 STORAGE_LAST", !/const STORAGE_LAST =/.test(clientSource));
+	check("文件头注释不再说只存 localStorage", !/都保存在 localStorage。/.test(clientSource));
 	check("注释里写明 config.yml", clientSource.includes("config.yml"));
 	check("注释里写明 credentials.yml", clientSource.includes("credentials.yml"));
 	check("不再提到旧的三个 JSON 分片", !/settings\.json|accounts\.json|results\.json/.test(clientSource));

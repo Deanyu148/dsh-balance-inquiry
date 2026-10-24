@@ -111,9 +111,11 @@ files in the directory.
 
 Older versions (0.6.0 and earlier) kept everything in the renderer's `localStorage`
 (`dsh-balance-inquiry:accounts` / `:settings` / `:results`). On the first launch after
-upgrading, that data is migrated into `config.yml`; afterwards `localStorage` is only a
-fallback for when the host route is unavailable (plain browser environment). The settings
-page shows the directory actually in use.
+upgrading, that data is migrated into `config.yml` and the `localStorage` copy is deleted
+(leaving it would create a second source of truth, so stale data would resurface whenever the
+host route is unavailable). Afterwards `localStorage` is the sole store only in a plain
+browser environment where the host route does not exist. The settings page shows the
+directory actually in use.
 
 ## Provider endpoints
 

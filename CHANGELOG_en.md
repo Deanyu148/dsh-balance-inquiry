@@ -2,7 +2,7 @@
 
 English ｜ [简体中文](./CHANGELOG.md)
 
-## 0.7.0
+## 0.7.1
 
 - **Configuration moved to host-side YAML files** (no longer relies on browser `localStorage`):
   - The config directory is `$DSH_HOME/dsh-balance-inquiry/`, falling back to
@@ -16,16 +16,23 @@ English ｜ [简体中文](./CHANGELOG.md)
     cookie. Writes are atomic (write `.tmp`, then rename) and a corrupt file is reported in
     `errors` instead of crashing the process.
   - On the first read after upgrading, the old three JSON shards (`settings.json` /
-    `accounts.json` / `results.json`) are merged into YAML and deleted; `localStorage` becomes a
-    fallback for plain browser environments and is still migrated into the files once.
+    `accounts.json` / `results.json`) are merged into YAML and deleted. The `localStorage` copy is
+    removed once the migration succeeds (leaving it would create a second source of truth, so
+    stale data would resurface whenever the host route is unavailable); after that, `localStorage`
+    is the sole store only in a plain browser environment.
+  - Cleaned up the old save path: once the file backend is active, `persist*` no longer writes a
+    second copy to `localStorage` (the two copies would drift apart), two legacy key constants
+    that were never read are gone, and the file header comment now describes the YAML storage
+    accurately.
   - Ships a minimal in-repo YAML reader/writer (`lib/yaml.js`, zero runtime dependencies): block
     mappings and sequences, multi-line block scalars, comments, document markers, CRLF and BOM all
     parse; unsupported syntax such as anchors and aliases raises a clear error instead of being
     silently misread.
   - The settings page gained a "Configuration storage" section showing the directory in use.
-  - 156 new self-test assertions cover path resolution, the two files and their secret split,
+  - 165 new self-test assertions cover path resolution, the two files and their secret split,
     partial writes, legacy JSON migration, type validation, corrupt-YAML tolerance, the HTTP
-    route (403 / 405 / 400 / 204), and the YAML reader/writer's own round trips and edge cases.
+    route (403 / 405 / 400 / 204), the YAML reader/writer's own round trips and edge cases, and a
+    source-level guard that the old save path is really gone.
 
 ## 0.6.0
 

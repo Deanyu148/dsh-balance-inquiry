@@ -94,8 +94,9 @@ dsh plugin --profile desktop add dsh-balance-inquiry
 不会因为中途崩溃留下半个文件。目录里只有这两个文件，没有别的。
 
 老版本（0.6.0 及以前）把配置放在渲染进程的 `localStorage`（`dsh-balance-inquiry:accounts` /
-`:settings` / `:results`），升级后第一次打开会自动搬到 `config.yml`，之后 `localStorage`
-只在宿主路由不可用（纯浏览器环境）时作为兜底。设置页底部会显示当前实际使用的目录。
+`:settings` / `:results`），升级后第一次打开会自动搬到 `config.yml` 并把 `localStorage` 里那份删掉
+（留着会变成第二份真相，宿主路由不可用时过期数据会顶上来）。之后 `localStorage` 只在宿主路由
+不可用（纯浏览器环境）时作为唯一存储。设置页底部会显示当前实际使用的目录。
 
 ## 各供应商的端点
 
