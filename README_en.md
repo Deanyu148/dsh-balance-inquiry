@@ -26,8 +26,8 @@ Adds one row at the bottom of the DSH left sidebar, **above** "Context Insights"
   **Pay-as-you-go (API Key)** or **Token Plan / Coding Plan**, then the provider.
   Clicking a bar opens the level-2 edit page (rename the plan, change the provider, token,
   endpoint, website, or delete the plan).
-- Supports six **native balance endpoints**: New API (one-api / new-api family), DeepSeek,
-  StepFun, SiliconFlow (China / international), OpenRouter, Novita AI — plus a
+- Supports built-in balance queries for New API (one-api / new-api family), Sub2API, DeepSeek,
+  StepFun, SiliconFlow (China / international), OpenRouter and Novita AI, plus a
   **custom usage script**
   (`({ request: {…}, extractor: function (response) {…} })`, with
   `{{baseUrl}}` / `{{apiKey}}` / `{{accessToken}}` / `{{userId}}` placeholders).
@@ -81,7 +81,7 @@ Open **Settings → Balance Inquiry** (level 1):
 | --- | --- |
 | Plan name | Shown on board cards and in the sidebar tooltip; falls back to the provider name |
 | Billing type | `Pay-as-you-go (API Key)` or `Token Plan / Coding Plan`. Decides the available providers and the fields shown |
-| Provider | Pay-as-you-go: New API / One API, DeepSeek, StepFun, SiliconFlow (China / international), OpenRouter, Novita AI, Custom script. Coding plans: Kimi For Coding, Zhipu GLM, Zhipu GLM Team, MiniMax, ZenMux, Volcengine Ark, OpenCode Go, Command Code |
+| Provider | Pay-as-you-go: New API / One API, Sub2API, DeepSeek, StepFun, SiliconFlow (China / international), OpenRouter, Novita AI, Custom script. Coding plans: Kimi For Coding, Zhipu GLM, Zhipu GLM Team, MiniMax, ZenMux, Volcengine Ark, OpenCode Go, Command Code |
 | Endpoint | For example `https://api.example.com` — no trailing `/`. Native providers use their official endpoint and hide this field |
 | Usage endpoint | For coding plans. Required by ZenMux; Volcengine Ark uses it to infer the region (e.g. `https://ark.cn-beijing.volces.com/api/plan/v3`) |
 | Access token / console token | New API uses the console's "system access token" (**not** an `sk-…` API key), sent as `Authorization: Bearer …`. Native providers and coding plans use that platform's token |
@@ -94,6 +94,10 @@ Open **Settings → Balance Inquiry** (level 1):
 | Custom script | Appears for "Custom script", next to "Fill New API template" / "Fill generic template" buttons |
 | Auto refresh interval | **Minutes**, 0 = never query automatically; default 5 (global setting) |
 | Request timeout | Seconds, 2–30, default 10 (global setting) |
+
+**Sub2API.** When adding a plan, select **Pay-as-you-go (API Key) → Sub2API**. Enter the site URL and an API key created on that site. The endpoint field accepts the site root, a URL ending in `/v1`, or the full `/v1/usage` URL. The plugin sends `GET /v1/usage` with `Authorization: Bearer <API Key>`.
+
+The plugin labels the reading as a **wallet balance**, **API key quota**, or **subscription quota** and shows the quota windows included in the response. An API key quota applies to that key and can differ from the account's wallet balance.
 
 Configuration lives in two YAML files under the DSH home directory (default
 `$DSH_HOME/dsh-balance-inquiry/`, falling back to `~/.dsh/dsh-balance-inquiry/` when
@@ -122,6 +126,7 @@ directory actually in use.
 | Billing type / provider | Endpoint | Value |
 | --- | --- | --- |
 | Pay-as-you-go · New API | `GET {baseUrl}/api/user/self` | `data.quota ÷ conversion rate` |
+| Pay-as-you-go · Sub2API | `GET {baseUrl}/v1/usage` | Wallet balance, API key quota, or subscription quota (USD) |
 | DeepSeek | `GET https://api.deepseek.com/user/balance` | `balance_infos[].total_balance` (one entry per currency) |
 | StepFun | `GET https://api.stepfun.com/v1/accounts` | `balance` (CNY) |
 | SiliconFlow | `GET https://api.siliconflow.{cn,com}/v1/user/info` | `data.totalBalance` |

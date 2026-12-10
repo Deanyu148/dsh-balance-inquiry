@@ -42,8 +42,16 @@ const sandboxWindow = {
 	removeEventListener: () => {}
 };
 
-// 用 Function 构造一个带 window 的最小全局环境来执行 bundle。
-new Function("window", "document", "location", source)(sandboxWindow, undefined, undefined);
+// 用 Function 构造最小浏览器环境，并替换 fetch 以避免发送真实查询。
+let proxyResponse;
+const proxyRequests = [];
+const fakeFetch = async (url, options) => {
+	proxyRequests.push({ url, method: options.method, request: JSON.parse(options.body) });
+	return proxyResponse;
+};
+new Function("window", "document", "location", "fetch", source)(
+	sandboxWindow, undefined, { href: "http://localhost:58441/" }, fakeFetch
+);
 
 if (!captured || !captured.__internals) {
 	console.error("FAIL: 没能从 bundle 里取到 __internals");
@@ -136,6 +144,71 @@ eq("未绑定是空数组", empty.dshProviderIds, []);
 const both = normalizeAccount({ id: "w", name: "n", provider: "newapi", dshProviderIds: ["a"], dshProviderId: "old" });
 eq("新字段优先于旧字段", both.dshProviderIds, ["a"]);
 check("normalizeAccount 输出可 JSON 往返", JSON.stringify(normalizeAccount(JSON.parse(JSON.stringify(both))).dshProviderIds) === '["a"]');
+//#endregion
+
+//#region Sub2API
+async function querySub2api(body, config = {}, status = 200) {
+	proxyRequests.length = 0;
+	proxyResponse = {
+		status: 200,
+		text: async () => JSON.stringify({ ok: true, status, body: JSON.stringify(body) })
+	};
+	return internals.queryAccount(normalizeAccount({
+		provider: "sub2api",
+		baseUrl: "https://sub2api.example",
+		accessToken: "test-key",
+		...config
+	}));
+}
+
+for (const suffix of ["", "/", "/v1", "/v1/usage/"]) {
+	const balance = await querySub2api({ mode: "unrestricted", balance: 0, remaining: 0 }, {
+		baseUrl: "https://sub2api.example/gateway" + suffix
+	});
+	const label = "Sub2API 接口地址后缀 " + JSON.stringify(suffix);
+	eq(label, proxyRequests.map(({ url, method, request }) => [url, method, request.method, request.url, request.headers]), [[
+		"http://localhost:58441/plugins/dsh-balance-inquiry/proxy", "POST", "GET", "https://sub2api.example/gateway/v1/usage",
+		{ Accept: "application/json", Authorization: "Bearer test-key" }
+	]]);
+	eq(label + " 返回钱包零余额", balance.data?.map((item) => [item.sub2apiLabel, item.remaining, item.unit]), [["sub2api.wallet", 0, "USD"]]);
+}
+
+const debt = await querySub2api({ mode: "unrestricted", balance: -1, remaining: -1 });
+eq("Sub2API 钱包负数保留", debt.data?.[0]?.remaining, -1);
+const keyQuota = await querySub2api({
+	mode: "quota_limited", isValid: true, status: "quota_exhausted", remaining: 0,
+	quota: { limit: 25, used: 25, remaining: 0, unit: "USD" },
+	rate_limits: [{ window: "5h", limit: 4, used: 1, remaining: 3, reset_at: "2026-12-10T19:00:00Z" }]
+});
+eq("Sub2API Key 总额度与窗口分别展示", keyQuota.data?.map((item) => [item.sub2apiLabel, item.remaining, item.total, item.used]), [
+	["sub2api.keyQuota", 0, 25, 25], ["sub2api.key5h", 3, 4, 1]
+]);
+check("Sub2API Key 窗口保留重置时间", Boolean(keyQuota.data?.[1]?.extra));
+const keyWindows = await querySub2api({ mode: "quota_limited", rate_limits: [
+	{ window: "7d", limit: 20, used: 7, remaining: 13 },
+	{ window: "1d", limit: 5, used: 4, remaining: 1 }
+] });
+eq("仅有 Key 窗口时优先展示剩余额度最低的一项", keyWindows.data?.map((item) => item.sub2apiLabel), ["sub2api.key1d", "sub2api.key7d"]);
+const subscription = await querySub2api({ mode: "unrestricted", remaining: 0, subscription: {
+	daily_limit_usd: 2, daily_usage_usd: 3, weekly_limit_usd: 8, weekly_usage_usd: 2, monthly_limit_usd: 0
+} });
+eq("Sub2API 展示订阅总览及配置了上限的窗口", subscription.data?.map((item) => [item.sub2apiLabel, item.remaining]), [
+	["sub2api.subscription", 0], ["sub2api.daily", 0], ["sub2api.weekly", 6]
+]);
+const unlimited = await querySub2api({ mode: "unrestricted", remaining: -1, subscription: {} });
+eq("Sub2API 订阅无限额由独立状态表示", unlimited.data?.map((item) => [item.sub2apiLabel, item.remaining, item.unlimited]), [["sub2api.subscription", null, true]]);
+const expired = await querySub2api({ mode: "quota_limited", status: "expired", isValid: true, remaining: 5 });
+eq("Sub2API 过期 Key 不展示额度", expired.data?.map((item) => [item.isValid, item.remaining]), [[false, null]]);
+const malformed = await querySub2api({ mode: "unrestricted", planName: "Subscription without quota data" });
+check("Sub2API 缺少额度时报告解析错误", !malformed.success && malformed.error.startsWith("Failed to parse response"));
+for (const status of [401, 403]) {
+	const failure = await querySub2api({}, {}, status);
+	eq("Sub2API HTTP " + status + " 鉴权失败", [failure.success, failure.data?.[0]?.isValid, proxyRequests.length], [false, false, 1]);
+}
+for (const config of [{ baseUrl: "" }, { accessToken: "" }, { baseUrl: "http://sub2api.example" }]) {
+	const failure = await querySub2api({}, config);
+	eq("Sub2API 缺少配置或地址无效时不发请求", [failure.success, proxyRequests.length], [false, 0]);
+}
 //#endregion
 
 //#region 字典完整性

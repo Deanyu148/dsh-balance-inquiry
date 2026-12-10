@@ -112,8 +112,9 @@ const t = (key, params) => internals.format(internals.dictionaries.zh[key] ?? ke
 // 一个最小的 store：只提供 SettingsPage 渲染时会读的接口。
 // settingsView / pickerFlag 是模块级 observable，测试里直接用它的 set 切视图。
 let accounts = [];
+let results = {};
 const store = {
-	getState: () => ({ accounts, settings: internals.defaultSettings, results: {}, currentDshProviderId: "cotton-api" }),
+	getState: () => ({ accounts, settings: internals.defaultSettings, results, currentDshProviderId: "cotton-api" }),
 	getAccounts: () => accounts,
 	subscribe: () => () => {},
 	onChanged: () => () => {},
@@ -231,6 +232,29 @@ tree = openAccountEditor();
 	const afterRemove = flatten(tree).filter((n) => String(n.props.className || "").split(/\s+/).includes("dsh-balance-inquiry-chip"));
 	eq("移除一个后剩一个胶囊", afterRemove.length, 1);
 }
+
+// ---- Sub2API 表单 ----
+accounts = [internals.normalizeAccount({ id: "a1", provider: "sub2api" })];
+tree = openAccountEditor();
+const sub2apiForm = textOf(tree);
+check("Sub2API 可从厂商列表选中", flatten(tree).some((n) => n.type === "option" && n.props.value === "sub2api"));
+check("Sub2API 提示填写站点 API Key", sub2apiForm.includes("填写在 Sub2API 站点创建的 API Key"));
+check("Sub2API 提示支持完整查询地址", sub2apiForm.includes("/v1/usage"));
+check("Sub2API 表单省略 New API 专用字段", !sub2apiForm.includes("用户 ID") && !sub2apiForm.includes("额度换算比例"));
+
+function sidebarWithSub2apiItems(items) {
+	results = { a1: { data: { data: items }, at: Date.now() } };
+	return components.QuotaEntry({ wide: true });
+}
+const keyEntry = sidebarWithSub2apiItems([
+	{ sub2apiLabel: "sub2api.keyQuota", remaining: 5, unit: "USD" },
+	{ sub2apiLabel: "sub2api.key1d", remaining: 2, unit: "USD" }
+]);
+check("侧边栏标出 Key 额度", keyEntry.props["aria-label"].includes("API Key 剩余额度"));
+check("侧边栏提示列出 Key 限额窗口", keyEntry.props.title.includes("Key 1 天剩余额度"));
+const unlimitedEntry = sidebarWithSub2apiItems([{ sub2apiLabel: "sub2api.subscription", remaining: null, unlimited: true }]);
+check("侧边栏标出订阅无限额", unlimitedEntry.props["aria-label"].includes("无限额"));
+check("无限额订阅不触发余额警告", !unlimitedEntry.props.className.includes("entry-error"));
 
 if (failures.length) {
 	console.error("FAIL (" + failures.length + " 项未通过，共 " + (passed + failures.length) + " 项)：");

@@ -23,8 +23,8 @@
 - 设置页分两级：一级是「添加套餐」+ 已添加套餐的长条按钮列表 + 通用设置；点「添加套餐」弹窗先选
   **按量计费（API Key）**还是 **Token Plan / Coding Plan**，再选厂商；点长条按钮进入二级编辑页
   （改名称 / 厂商 / 令牌 / 接口地址 / 官网地址，或删除套餐）。
-- 支持 New API（one-api / new-api 系）、DeepSeek 官方、StepFun、SiliconFlow（国内 / 国际）、
-  OpenRouter、Novita AI 六类**原生余额接口**，以及**自定义用量脚本**
+- 支持 New API（one-api / new-api 系）、Sub2API、DeepSeek 官方、StepFun、SiliconFlow（国内 / 国际）、
+  OpenRouter、Novita AI 的**内置余额查询**，以及**自定义用量脚本**
   （`({ request: {…}, extractor: function (response) {…} })`，支持
   `{{baseUrl}}` / `{{apiKey}}` / `{{accessToken}}` / `{{userId}}` 占位符）。
 - 支持 **8 家编程套餐（Token Plan / Coding Plan）**的用量查询：Kimi For Coding、智谱 GLM、
@@ -67,7 +67,7 @@ dsh plugin --profile desktop add dsh-balance-inquiry
 | --- | --- |
 | 套餐名称 | 看板卡片与侧边栏 tooltip 上显示的名字，留空则用厂商名 |
 | 计费类型 | `按量计费（API Key）` 或 `Token Plan / Coding Plan`，决定可选的厂商与要填的字段 |
-| 厂商 | 按量计费：New API / One API、DeepSeek、StepFun、SiliconFlow（国内 / 国际）、OpenRouter、Novita AI、自定义脚本；编程套餐：Kimi For Coding、智谱 GLM、智谱 GLM 团队版、MiniMax、ZenMux、火山方舟、OpenCode Go、Command Code |
+| 厂商 | 按量计费：New API / One API、Sub2API、DeepSeek、StepFun、SiliconFlow（国内 / 国际）、OpenRouter、Novita AI、自定义脚本；编程套餐：Kimi For Coding、智谱 GLM、智谱 GLM 团队版、MiniMax、ZenMux、火山方舟、OpenCode Go、Command Code |
 | 接口地址 | 例如 `https://api.example.com`，末尾不要带 `/`；原生厂商用官方地址、不显示该字段 |
 | 用量接口地址 | 编程套餐用；ZenMux 必填，火山方舟用来推断区域（形如 `https://ark.cn-beijing.volces.com/api/plan/v3`） |
 | 访问令牌 / 控制台令牌 | New API 用控制台「系统访问令牌」（**不是** `sk-` 开头的 API Key），作为 `Authorization: Bearer …` 发送；官方厂商 / 编程套餐填对应平台的令牌 |
@@ -80,6 +80,10 @@ dsh plugin --profile desktop add dsh-balance-inquiry
 | 自定义脚本 | 选「自定义脚本」时出现，旁边有「填入 New API 模板 / 通用模板」按钮 |
 | 自动刷新间隔 | **分钟**，0 = 不自动查询；默认 5 分钟（通用设置） |
 | 请求超时 | 秒，2–30，默认 10（通用设置） |
+
+**Sub2API**。添加套餐时选择 **按量计费（API Key） → Sub2API**。填写站点地址和在该站点创建的 API Key。接口地址支持站点根地址、以 `/v1` 结尾的地址或完整的 `/v1/usage` 地址。插件会用 `Authorization: Bearer <API Key>` 请求 `GET /v1/usage`。
+
+根据接口返回，插件会标明当前读数是**钱包余额**、**API Key 额度**还是**订阅额度**，并显示返回的限额窗口。API Key 额度表示这把 Key 的可用额度，可能与账户钱包余额不同。
 
 配置存在 DSH 主目录下的两个 YAML 文件里（默认 `$DSH_HOME/dsh-balance-inquiry/`，
 没设置 `DSH_HOME` 时退回 `~/.dsh/dsh-balance-inquiry/`）：
@@ -103,6 +107,7 @@ dsh plugin --profile desktop add dsh-balance-inquiry
 | 计费类型 / 厂商 | 端点 | 取值 |
 | --- | --- | --- |
 | 按量计费 · New API | `GET {baseUrl}/api/user/self` | `data.quota ÷ 换算比例` |
+| 按量计费 · Sub2API | `GET {baseUrl}/v1/usage` | 钱包余额、API Key 额度或订阅额度（USD） |
 | DeepSeek | `GET https://api.deepseek.com/user/balance` | `balance_infos[].total_balance`（每个币种一条） |
 | StepFun | `GET https://api.stepfun.com/v1/accounts` | `balance`（CNY） |
 | SiliconFlow | `GET https://api.siliconflow.{cn,com}/v1/user/info` | `data.totalBalance` |
